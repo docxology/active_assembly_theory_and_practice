@@ -106,17 +106,17 @@ general sensing law.
 
 ## Run
 
-Use the committed Python 3.13 pin and install the locked development tools:
+Use the committed Python 3.15.2 pin and install the locked development tools:
 
 ```bash
 uv sync --locked --extra dev
 ```
 
-The package requires Python 3.11 or newer (`tomllib` is part of the runtime);
-the canonical replay environment is pinned to 3.13. Python 3.15 currently
-cannot install the locked JAX wheel. Keep the environment, base interpreter,
-caches and temporary files on mounted GitVault; verify both `sys.prefix` and
-`sys.base_prefix` before running source commands. See
+The package requires Python 3.11 or newer (`tomllib` is part of the runtime).
+Use the runtime and lock from the selected release for archived replays. Keep
+the environment, base interpreter, caches and temporary files on mounted
+GitVault. Verify both `sys.prefix` and `sys.base_prefix` before running source
+commands. See
 [external runtime preparation](docs/getting_started.md#locked-environments).
 
 Protocol v2.2 corrects paired significance testing with whole-source-family

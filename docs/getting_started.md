@@ -15,8 +15,10 @@ uv sync --locked --extra dev
 uv run --locked python scripts/00_preflight.py
 ```
 
-`.python-version` pins the development interpreter; `pyproject.toml` supports Python >=3.11.
-Use `uv.lock` rather than selecting newer dependencies incidentally. The
+`.python-version` pins the development interpreter to Python 3.15.2.
+`pyproject.toml` supports Python 3.11 or newer. On Python 3.11, `uv.lock`
+selects the compatible JAX 0.10.2 branch. Install dependencies from the
+committed lock. The
 preflight imports real Capstone, Unicorn and pymdp and validates the Julia
 manifest; successful imports alone do not run the scientific or document gates.
 Keep the environment, base interpreter, caches and temporary files on mounted
@@ -28,7 +30,7 @@ as described in [executable GNN models](gnn_models.md).
 
 | Tool | Contract |
 | --- | --- |
-| Python | Committed 3.13 interpreter pin and locked development extra. |
+| Python | CPython 3.15.2 development pin and locked development extra. |
 | Julia / RxInfer | Julia 1.12.7 and RxInfer 5.4.0 in the committed Julia manifest; set `JULIA` to the exact executable if discovery selects another version. |
 | Lean | `formal/lean-toolchain` pins v4.35.0; `lake build` checks the declared fragment. |
 | Template | A configured `docxology/template` checkout with its own prepared runtime and a working-lane link to this project. |
