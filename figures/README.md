@@ -48,7 +48,8 @@ uv run python scripts/run_scientific_program.py audit-figures
 
 - `output/figures/` is canonical; this folder is a committed snapshot and can
   lag behind it.
-- The manuscript references `../output/figures/<name>.png`, never this folder.
+- The manuscript at [`docs/manuscript/`](../docs/manuscript/README.md) references
+  `../../output/figures/<name>.png` after hydration.
 - Generated captions, alt text, and accessibility metadata live in
   `output/figures/README.md` and `output/data/figure_registry.json`.
 

@@ -5,7 +5,7 @@
 `figures/` is a tracked snapshot of 18 generated PNG figures, kept so a reader
 can see representative output without running the pipeline. It is not an input
 directory and not the path the manuscript resolves: manuscript sources
-reference `../output/figures/<name>.png` after token hydration, per
+reference `../../output/figures/<name>.png` after token hydration, per
 [`../docs/manuscript/AGENTS.md`](../docs/manuscript/AGENTS.md).
 
 Every file here has a same-named counterpart in `output/figures/`.
