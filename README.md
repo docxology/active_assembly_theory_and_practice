@@ -18,7 +18,7 @@ entry point runs the passive phase model and action-before-acquisition sensor
 POMDP; source-bound controls and shared-tensor native smoothing are separate
 verification stages. Set `GNN_ROOT` before the commands below.
 
-`active_assembly_theory_and_practice` is a private sidecar project that turns
+`active_assembly_theory_and_practice` is a research project that turns
 assembly-language traces into categorical observations for Active Inference
 experiments. It uses real Capstone disassembly, bounded Unicorn emulation,
 native Julia/RxInfer Bethe Free Energy tracking, and a pymdp comparison path on
