@@ -119,6 +119,21 @@ def _resolve_role(role: str, role_map: Any) -> str:
     return current
 
 
+def _heading_role_map_layout(role_map: Any) -> str | None:
+    """Recognize the two supported LaTeX heading role layouts."""
+
+    sections = ("/section", "/subsection", "/subsubsection")
+    roles = tuple(f"/H{level}" for level in range(1, len(sections) + 1))
+    direct = tuple(_resolve_role(section, role_map) for section in sections)
+    if direct == roles:
+        return "direct"
+    # Recent LaTeX separates section containers from their heading children.
+    headings = tuple(_resolve_role(f"{section}-heading", role_map) for section in sections)
+    if all(role == "/Sect" for role in direct) and headings == roles:
+        return "separate"
+    return None
+
+
 def _number_tree_keys(node: Any) -> set[int]:
     """Collect keys from a PDF number tree (used by the ParentTree)."""
 
@@ -295,24 +310,15 @@ def audit_pdf(
         for node in nodes
         if node.get("/S") is not None
     )
-    required_role_mappings = {
-        "/section": "/H1",
-        "/subsection": "/H2",
-        "/subsubsection": "/H3",
-    }
-    role_mapping_errors = [
-        f"{source}->{target}"
-        for source, target in required_role_mappings.items()
-        if _resolve_role(source, role_map) != target
-    ]
+    role_map_layout = _heading_role_map_layout(role_map)
     checks.append(
         _check(
             "role_map",
-            hasattr(role_map, "get") and not role_mapping_errors,
-            "custom heading roles resolve to standard H1/H2/H3 roles"
-            if not role_mapping_errors
-            else f"missing mappings: {', '.join(role_mapping_errors)}",
-            required=required_role_mappings,
+            role_map_layout is not None,
+            f"{role_map_layout} heading roles resolve to standard H1/H2/H3 roles"
+            if role_map_layout
+            else "expected direct heading roles or Sect containers with separate heading roles",
+            layout=role_map_layout,
         )
     )
 

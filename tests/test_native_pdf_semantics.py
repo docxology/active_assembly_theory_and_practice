@@ -5,10 +5,11 @@ import shutil
 
 import pytest
 from pypdf import PdfWriter
-from pypdf.generic import NameObject
+from pypdf.generic import DictionaryObject, NameObject
 
 from src.artifact_contract import write_json_artifact
 from src.pdf_accessibility import (
+    _heading_role_map_layout,
     _walk_structure,
     audit_pdf,
     write_pdf_accessibility_report,
@@ -84,7 +85,13 @@ def test_real_pdf_semantic_loss_is_rejected(semantic_pdf, tmp_path, case):
         del node["/AF"]
         failed = "formula_associated_files"
     elif case == "heading":
-        structure["/RoleMap"].get_object()[NameObject("/section")] = NameObject("/H3")
+        role_map = structure["/RoleMap"].get_object()
+        heading = (
+            "/section-heading"
+            if _heading_role_map_layout(role_map) == "separate"
+            else "/section"
+        )
+        role_map[NameObject(heading)] = NameObject("/H3")
         failed = "heading_hierarchy"
     elif case == "table":
         for node in nodes:
@@ -113,3 +120,28 @@ def test_real_pdf_semantic_loss_is_rejected(semantic_pdf, tmp_path, case):
 def test_missing_pdf_is_a_failed_report(tmp_path):
     report = audit_pdf(tmp_path / "absent.pdf", project_root=tmp_path)
     assert report["summary"] == {"passed": 0, "failed": 1, "all_passed": False}
+
+
+@pytest.mark.parametrize("layout", ["direct", "separate"])
+def test_heading_role_map_rejects_a_missing_or_wrong_mapping(layout):
+    roles = {"/section": "/H1", "/subsection": "/H2", "/subsubsection": "/H3"}
+    if layout == "separate":
+        roles = {
+            **dict.fromkeys(roles, "/Sect"),
+            **{f"{section}-heading": heading for section, heading in roles.items()},
+        }
+    role_map = DictionaryObject(
+        {NameObject(source): NameObject(target) for source, target in roles.items()}
+    )
+    assert _heading_role_map_layout(role_map) == layout
+
+    heading = NameObject("/subsection-heading" if layout == "separate" else "/subsection")
+    del role_map[heading]
+    assert _heading_role_map_layout(role_map) is None
+    role_map[heading] = NameObject("/H3")
+    assert _heading_role_map_layout(role_map) is None
+
+    if layout == "separate":
+        role_map[heading] = NameObject("/H2")
+        role_map[NameObject("/subsection")] = NameObject("/P")
+        assert _heading_role_map_layout(role_map) is None
