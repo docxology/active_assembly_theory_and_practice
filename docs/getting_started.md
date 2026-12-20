@@ -21,8 +21,8 @@ selects the compatible JAX 0.10.2 branch. Install dependencies from the
 committed lock. The
 preflight imports real Capstone, Unicorn and pymdp and validates the Julia
 manifest; successful imports alone do not run the scientific or document gates.
-Keep the environment, base interpreter, caches and temporary files on mounted
-GitVault. Set `UV_PROJECT_ENVIRONMENT`, `UV_CACHE_DIR`, `TMPDIR` and
+Keep the environment, base interpreter, caches and temporary files in the selected
+workspace. Set `UV_PROJECT_ENVIRONMENT`, `UV_CACHE_DIR`, `TMPDIR` and
 `UV_PYTHON_INSTALL_DIR` to external locations and use `UV_LINK_MODE=copy`.
 Check both `sys.prefix` and `sys.base_prefix` before source work: an external
 environment can still point to an internal interpreter. Configure `GNN_ROOT`
@@ -46,7 +46,7 @@ Native Julia tests use `allow_reresolve=false`.
 ## Template handoff
 
 Set `TEMPLATE_REPO_ROOT` to the canonical template checkout. The resolver also
-recognizes a sibling `template/` and GitVault's `Public/template/` layout.
+recognizes a sibling `template/` and a split `Public/template/` layout.
 Set `TEMPLATE_PYTHON` to its prepared external Python environment. The
 project renderer passes the explicit current root to the template's native
 rendering APIs and checks fresh output bytes:

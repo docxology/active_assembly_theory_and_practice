@@ -13,11 +13,11 @@ diagnostics, with their own executable numeric GNN bindings and rendered graphs.
 ## Preparation and commands
 
 Set `GNN_ROOT` to the canonical GNN checkout supplied for this project. Both
-that checkout and this project's runtime must reside on the mounted GitVault
-volume. The following example uses an already configured volume root:
+that checkout and this project's runtime must reside on the selected workspace
+volume. Replace the example path with the selected checkout.
 
 ```bash
-export GNN_ROOT="${GITVAULT_ROOT:?set mounted GitVault root}/Username/ActiveInferenceInstitute/Public/Generalized_Notation_Notation"
+export GNN_ROOT="/absolute/path/to/Generalized_Notation_Notation"
 uv run --locked python scripts/run_gnn_inference.py validate \
   --model configs/gnn/fixture_sensor.md
 uv run --locked python scripts/run_assembly_inference.py
