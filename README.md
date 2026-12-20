@@ -114,8 +114,8 @@ uv sync --locked --extra dev
 
 The package requires Python 3.11 or newer (`tomllib` is part of the runtime).
 Use the runtime and lock from the selected release for archived replays. Keep
-the environment, base interpreter, caches and temporary files on mounted
-GitVault. Verify both `sys.prefix` and `sys.base_prefix` before running source
+the environment, base interpreter, caches and temporary files in the selected
+workspace. Verify both `sys.prefix` and `sys.base_prefix` before running source
 commands. See
 [external runtime preparation](docs/getting_started.md#locked-environments).
 
