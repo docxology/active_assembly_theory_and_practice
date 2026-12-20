@@ -118,8 +118,11 @@ The canonical source is [docs/manuscript](manuscript/README.md). The shared
 [Template checkout at 87704feae0a4490ef7dad9c931d268e8c30273c2](https://github.com/docxology/template/tree/87704feae0a4490ef7dad9c931d268e8c30273c2)
 can resolve the same source and hydrated sections. Provision the renderer
 with `uv sync --locked` and the native tools in [getting started](getting_started.md).
-Register a disposable copy at `projects/working/active_assembly_theory_and_practice`,
-then run the stages from the Template checkout after hydration.
+Name the disposable checkout directory `active_assembly_theory_and_practice`
+and register it at `projects/working/active_assembly_theory_and_practice`.
+The physical directory name must match the last component of `--project`.
+Stage 03 names the combined PDF from the selector, and Stage 04 checks
+that filename against the physical checkout directory name.
 
 For a release snapshot replay, download the
 [v0.1.0 review ZIP](https://zenodo.org/records/23484108/files/active_assembly_theory_and_practice-0.1.0-review.zip)
@@ -129,10 +132,15 @@ and bibliography match the release, and stages the retained figure bytes
 and variable values. It adjusts the paths for the new source directory.
 
 ```bash
-uv run --no-sync python projects/working/active_assembly_theory_and_practice/scripts/prepare_manuscript_replay.py   /path/to/active_assembly_theory_and_practice-0.1.0-review.zip
+uv run --no-sync python \
+  projects/working/active_assembly_theory_and_practice/scripts/prepare_manuscript_replay.py \
+  /path/to/active_assembly_theory_and_practice-0.1.0-review.zip
 ```
 
-Then run the pinned stages:
+After the staging script succeeds, check that the eight numbered sections
+in `output/manuscript/` have no unresolved tokens and that their figure
+paths resolve to the staged assets. With those inputs in place, run the
+pinned stages from the Template checkout:
 
 ```bash
 uv run --no-sync python scripts/pipeline/stage_03_render.py \
