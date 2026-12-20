@@ -37,7 +37,7 @@ def resolve_template_root(project_root: Path | None = None) -> Path:
     candidates: list[Path] = []
     for parent in (root.parent, *root.parents):
         candidates.append(parent / "template")
-        # GitVault separates the private project and public template slots.
+        # Support separate private project and public template directories.
         candidates.append(parent / "Public" / "template")
     seen: set[Path] = set()
     for candidate in candidates:
