@@ -14,6 +14,7 @@ before interpreting a score, interval, p-value or leakage control.
 | --- | --- |
 | [Getting started](getting_started.md) | Checkout, locked environments, native tools, template registration, first run and troubleshooting. |
 | [Architecture](architecture.md) | Module responsibilities and observation-to-inference data flow. |
+| [Numerical and reader interfaces](api/README.md) | Categorical filtering, smoothing and path results, and local publication artifact readers. |
 | [Executable GNN models](gnn_models.md) | Real upstream parsing, canonical tensors, Agent sensing, native parity and read-only controls. |
 | [Assembly packages](assembly_packages.md) | Real adapter provenance, trace schema, bounded semantics and formal/ISA boundaries. |
 | [RxInfer](rxinfer_roadmap.md) | Shared GNN categorical parameters, separate Gaussian diagnostic, native toolchain and expansion boundary. |
