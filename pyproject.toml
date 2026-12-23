@@ -19,7 +19,7 @@ dependencies = [
     "networkx>=3.6.1,<4",
     "numpy>=1.24.0",
     "psutil>=6,<8",
-    "pypdf>=6.0,<7",
+    "pypdf>=6.0,<8",
     "pyyaml>=6.0",
     "unicorn>=2.1,<3",
 ]
