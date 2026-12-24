@@ -33,6 +33,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ActiveInferenceInstitute/Generalized_Notation_Notation
+          ref: 46459949944e3217f8a6a804d4ff8c52829ef275
           path: .ci/gnn
           persist-credentials: false
       - name: Check out canonical template revision
@@ -49,13 +50,15 @@ jobs:
           python-version-file: ".python-version"
           enable-cache: true
       - name: Set up pinned Julia
-        uses: julia-actions/setup-julia@v2
+        uses: julia-actions/setup-julia@4c0cb0fce8556fdb04a90347310e5db8b1f98fb9 # v2
         with:
           version: "1.12.7"
       - name: Install system tools
         run: |
           sudo apt-get update
           sudo apt-get install --yes clang
+      - name: Instantiate pinned Julia project
+        run: julia --project=julia/ActiveAssemblyRxInfer -e 'using Pkg; Pkg.instantiate()'
       - name: Install locked development dependencies
         run: uv sync --locked --extra dev
       - name: Install template runtime

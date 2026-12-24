@@ -13,6 +13,8 @@ import numpy as np
 from .gnn_model import CompiledModel, GNNError
 from .gnn_parser import compile_gnn
 
+GNN_UPSTREAM_REVISION = "46459949944e3217f8a6a804d4ff8c52829ef275"
+
 
 class UpstreamReceipt(TypedDict):
     repository: str

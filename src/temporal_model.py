@@ -13,11 +13,21 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
+from typing import Any, cast
 
 import numpy as np
 
 from .generative_model import build_generative_model
 from .gnn_numeric import bind_numeric, canonical_model
+
+
+def _logaddexp_reduce(
+    values: np.ndarray, *, axis: int | None = None, keepdims: bool = False
+) -> Any:
+    """Reduce with ``np.logaddexp`` despite incomplete ufunc typing stubs."""
+
+    reducer = cast(Any, np.logaddexp.reduce)
+    return reducer(values, axis=axis, keepdims=keepdims)
 
 
 @dataclass(frozen=True)
@@ -221,12 +231,12 @@ def forward_filter(
         log_prior = (
             np.log(model.D)
             if step == 0
-            else np.logaddexp.reduce(log_b + log_posterior[np.newaxis, :], axis=1)
+            else _logaddexp_reduce(log_b + log_posterior[np.newaxis, :], axis=1)
         )
-        log_prior -= np.logaddexp.reduce(log_prior)
+        log_prior -= _logaddexp_reduce(log_prior)
         predicted_priors.append(tuple(float(value) for value in np.exp(log_prior)))
         logits = log_prior + log_a[obs, :]
-        log_marginal = float(np.logaddexp.reduce(logits))
+        log_marginal = float(_logaddexp_reduce(logits))
         log_evidence += log_marginal
         log_posterior = logits - log_marginal
         posterior = np.exp(log_posterior)
@@ -332,19 +342,19 @@ def forward_backward(
     log_prior = np.log(model.D)
     for step, obs in enumerate(ids):
         if step > 0:
-            log_prior = np.logaddexp.reduce(
+            log_prior = _logaddexp_reduce(
                 log_b + log_alpha[step - 1][np.newaxis, :], axis=1
             )
         logits = log_prior + log_a[obs, :]
-        log_alpha[step] = logits - np.logaddexp.reduce(logits)
+        log_alpha[step] = logits - _logaddexp_reduce(logits)
 
     log_beta = np.zeros((n_steps, n_states), dtype=float)
     for step in range(n_steps - 2, -1, -1):
         weighted = log_a[ids[step + 1], :] + log_beta[step + 1]
-        message = np.logaddexp.reduce(log_b + weighted[:, np.newaxis], axis=0)
-        log_beta[step] = message - np.logaddexp.reduce(message)
+        message = _logaddexp_reduce(log_b + weighted[:, np.newaxis], axis=0)
+        log_beta[step] = message - _logaddexp_reduce(message)
     log_smoothed = log_alpha + log_beta
-    log_smoothed -= np.logaddexp.reduce(log_smoothed, axis=1, keepdims=True)
+    log_smoothed -= _logaddexp_reduce(log_smoothed, axis=1, keepdims=True)
     smoothed = np.exp(log_smoothed)
 
     smoothed_posteriors = tuple(
