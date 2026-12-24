@@ -17,7 +17,12 @@ from src.assembly_formalism import (
     build_assembly_listing,
     validate_assembly_listing_payload,
 )
-from src.assembly_packages.schema import TRACE_SCHEMA_VERSION, binary_hash
+from src.assembly_packages.schema import (
+    TRACE_SCHEMA_VERSION,
+    CfgEdge,
+    binary_hash,
+    build_static_cfg,
+)
 from src.build_provenance import write_build_provenance
 from src.claim_register import (
     CLAIM_RECORDS,
@@ -25,7 +30,12 @@ from src.claim_register import (
     write_claim_register,
 )
 from src.corpus import build_corpus
-from src.disassembly import disassemble_sample, sample_bytes
+from src.disassembly import (
+    InstructionEvent,
+    disassemble_bytes,
+    disassemble_sample,
+    sample_bytes,
+)
 from src.emulation import emulate_sample, emulate_x86_64
 from src.experiments import PROJECT_ROOT, run_experiment
 from src.features import (
@@ -651,6 +661,95 @@ def test_trace_validator_negative_control_rejects_observation_category_drift(
     checks = validate_trace_file(malformed)
     failed = {check.name for check in checks if not check.passed}
     assert "trace_observation_semantics" in failed
+
+
+def test_trace_validator_rejects_misaligned_typed_observations(
+    tmp_path: Path,
+) -> None:
+    result = run_experiment()
+    payload = json.loads((PROJECT_ROOT / result.data_paths["trace_bundle"]).read_text())
+    payload["typed_observations"][1]["address"] = (
+        int(payload["typed_observations"][1]["address"]) + 1
+    )
+    malformed = tmp_path / "trace_bundle.json"
+    malformed.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+
+    checks = validate_trace_file(malformed)
+    failed = {check.name: check for check in checks if not check.passed}
+    assert "trace_typed_observation_alignment" in failed
+    assert "mismatch_at=1" in failed["trace_typed_observation_alignment"].detail
+
+
+def test_trace_validator_rejects_misaligned_symbolic_facts(tmp_path: Path) -> None:
+    result = run_experiment()
+    payload = json.loads((PROJECT_ROOT / result.data_paths["trace_bundle"]).read_text())
+    payload["symbolic_facts"][1]["index"] = 0
+    malformed = tmp_path / "trace_bundle.json"
+    malformed.write_text(json.dumps(payload) + "\n", encoding="utf-8")
+
+    checks = validate_trace_file(malformed)
+    failed = {check.name: check for check in checks if not check.passed}
+    assert "trace_symbolic_facts_contract" in failed
+    assert "mismatch_at=1" in failed["trace_symbolic_facts_contract"].detail
+
+
+def _block_for_instruction(blocks, index: int):
+    return next(block for block in blocks if index in block.instruction_indexes)
+
+
+def test_static_cfg_includes_call_target_and_fallthrough() -> None:
+    fixture = next(item for item in build_corpus() if item.name == "x86_call_return")
+    instructions = disassemble_bytes(fixture.code)
+    blocks, edges = build_static_cfg(instructions)
+    call_index = next(
+        index
+        for index, instruction in enumerate(instructions)
+        if instruction.mnemonic == "call"
+    )
+    call_event = instructions[call_index]
+    target_address = int(call_event.op_str, 0)
+    target_index = next(
+        index
+        for index, instruction in enumerate(instructions)
+        if instruction.address == target_address
+    )
+    call_block = _block_for_instruction(blocks, call_index)
+    target_block = _block_for_instruction(blocks, target_index)
+    fallthrough_block = _block_for_instruction(blocks, call_index + 1)
+
+    assert call_block.instruction_indexes[-1] == call_index
+    assert fallthrough_block is not call_block
+    assert CfgEdge(call_block.block_id, target_block.block_id, "call") in edges
+    assert (
+        CfgEdge(call_block.block_id, fallthrough_block.block_id, "fallthrough") in edges
+    )
+
+
+def test_static_cfg_records_external_call_target() -> None:
+    instructions = (
+        InstructionEvent(
+            address=0x1000,
+            size=5,
+            mnemonic="call",
+            op_str="0x2000",
+            bytes_hex="e800000000",
+            groups=(),
+        ),
+        InstructionEvent(
+            address=0x1005,
+            size=1,
+            mnemonic="ret",
+            op_str="",
+            bytes_hex="c3",
+            groups=(),
+        ),
+    )
+
+    blocks, edges = build_static_cfg(instructions)
+
+    assert len(blocks) == 2
+    assert CfgEdge(blocks[0].block_id, "external_0x2000", "call") in edges
+    assert CfgEdge(blocks[0].block_id, blocks[1].block_id, "fallthrough") in edges
 
 
 def test_unicorn_emulation_stops_at_max_instructions() -> None:

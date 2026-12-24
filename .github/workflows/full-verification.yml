@@ -1,0 +1,71 @@
+name: Full verification
+
+# Scheduled native/template lane. Pull requests use the faster Python gate in
+# ci.yml; this workflow exercises the pinned Julia, Lean and template
+# toolchains. It fails closed if a native prerequisite is unavailable rather
+# than silently skipping it. Document export remains a local/manual gate
+# because it requires a prepared LaTeX and VeraPDF environment.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: full-verification-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  native-analysis:
+    name: Native analysis and template hydration
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    env:
+      MPLBACKEND: Agg
+      UV_LINK_MODE: copy
+      GNN_ROOT: ${{ github.workspace }}/.ci/gnn
+      TEMPLATE_REPO_ROOT: ${{ github.workspace }}/.ci/template
+      TEMPLATE_PYTHON: ${{ github.workspace }}/.ci/template/.venv/bin/python
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out canonical GNN upstream
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ActiveInferenceInstitute/Generalized_Notation_Notation
+          path: .ci/gnn
+          persist-credentials: false
+      - name: Check out canonical template revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: docxology/template
+          ref: 192c8bda16c08d06ae2fee4eac71d56901d3ad22
+          path: .ci/template
+          persist-credentials: false
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version-file: ".python-version"
+          enable-cache: true
+      - name: Set up pinned Julia
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.12.7"
+      - name: Set up pinned Lean
+        uses: leanprover/lean-action@ba3fdfe5c4476c925da13bf11a005ddb47e47aee # v1.7.1
+        with:
+          lake-package-directory: formal
+      - name: Install locked development dependencies
+        run: uv sync --locked --extra dev
+      - name: Install template runtime
+        run: uv sync --locked --project "$TEMPLATE_REPO_ROOT"
+      - name: Run native analysis and hydration gate
+        env:
+          ACTIVE_ASSEMBLY_DOCX_PRE_RENDER: "1"
+        run: scripts/run_full_verification.sh --analysis-only --julia

@@ -134,6 +134,18 @@ def _validate_build_command(command: object) -> tuple[str, ...]:
     return tuple(command)
 
 
+def _validate_source_id(source_id: object) -> str:
+    """Require a single non-dot path component for cache and label reuse."""
+
+    if not isinstance(source_id, str) or not re.fullmatch(
+        r"[A-Za-z0-9][A-Za-z0-9_.-]*", source_id
+    ):
+        raise ValueError("invalid source_id")
+    if source_id in {".", ".."}:
+        raise ValueError("invalid source_id")
+    return source_id
+
+
 def _spec_from_row(row: object, index: int) -> ExternalSourceSpec:
     if not isinstance(row, dict):
         raise ValueError(f"external source row {index} is not an object")
@@ -159,10 +171,12 @@ def _spec_from_row(row: object, index: int) -> ExternalSourceSpec:
     source_id = row["source_id"]
     url = row["repository_url"]
     revision = row["revision"]
-    if not isinstance(source_id, str) or not re.fullmatch(
-        r"[A-Za-z0-9_.-]+", source_id
-    ):
-        raise ValueError(f"external source row {index} has an invalid source_id")
+    try:
+        source_id = _validate_source_id(source_id)
+    except ValueError as exc:
+        raise ValueError(
+            f"external source row {index} has an invalid source_id"
+        ) from exc
     if not isinstance(url, str) or not url.startswith("https://"):
         raise ValueError("repository_url must use https")
     if not isinstance(revision, str) or not _REVISION_RE.fullmatch(revision):
@@ -435,11 +449,23 @@ def acquire_external_source(
         network_used = True
 
     extraction = destination / spec.source_id
+    resolved_destination = destination.resolve()
+    resolved_extraction = extraction.resolve()
     if extraction.is_symlink():
         return {
             "source_id": spec.source_id,
             "status": "failed",
             "reason": "extraction destination may not be a symbolic link",
+            "network_used": network_used,
+            "acquisition_mode": acquisition_mode,
+            "archive_path": str(archive_path),
+            "archive_sha256": digest,
+        }
+    if resolved_extraction.parent != resolved_destination:
+        return {
+            "source_id": spec.source_id,
+            "status": "failed",
+            "reason": "extraction destination escapes acquisition cache",
             "network_used": network_used,
             "acquisition_mode": acquisition_mode,
             "archive_path": str(archive_path),
@@ -502,24 +528,24 @@ def acquire_external_manifest(
 
     manifest = load_external_manifest(manifest_path)
     rows = cast(list[dict[str, object]], manifest["sources"])
-    if not allow_network:
-        return {
-            "status": "blocked_external",
-            "reason": "network acquisition requires --allow-network",
-            "source_count": len(rows),
-            "network_used": False,
-            "rows": [],
-        }
     results = [
         acquire_external_source(
-            _spec_from_row(row, index), destination, allow_network=True
+            _spec_from_row(row, index), destination, allow_network=allow_network
         )
         for index, row in enumerate(rows)
     ]
     if not results:
-        status = "blocked_external"
-    elif all(result.get("status") == "validated" for result in results):
+        return {
+            "status": "blocked_external",
+            "reason": "network acquisition requires --allow-network",
+            "source_count": 0,
+            "network_used": False,
+            "rows": [],
+        }
+    if all(result.get("status") == "validated" for result in results):
         status = "validated"
+    elif all(result.get("status") == "blocked_external" for result in results):
+        status = "blocked_external"
     else:
         status = "failed"
     return {

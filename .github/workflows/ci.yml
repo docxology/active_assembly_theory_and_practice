@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  python-gates:
+    name: Python verification gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      MPLBACKEND: Agg
+      UV_LINK_MODE: copy
+      GNN_ROOT: ${{ github.workspace }}/.ci/gnn
+      TEMPLATE_REPO_ROOT: ${{ github.workspace }}/.ci/template
+      TEMPLATE_PYTHON: ${{ github.workspace }}/.ci/template/.venv/bin/python
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out canonical GNN upstream
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ActiveInferenceInstitute/Generalized_Notation_Notation
+          path: .ci/gnn
+          persist-credentials: false
+      - name: Check out canonical template revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: docxology/template
+          ref: 192c8bda16c08d06ae2fee4eac71d56901d3ad22
+          path: .ci/template
+          persist-credentials: false
+      - name: Set up uv and Python
+        uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.14.0"
+          python-version-file: ".python-version"
+          enable-cache: true
+      - name: Set up pinned Julia
+        uses: julia-actions/setup-julia@v2
+        with:
+          version: "1.12.7"
+      - name: Install system tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes clang
+      - name: Install locked development dependencies
+        run: uv sync --locked --extra dev
+      - name: Install template runtime
+        run: uv sync --locked --project "$TEMPLATE_REPO_ROOT"
+      - name: Check lint and formatting
+        run: |
+          uv run --frozen --no-sync ruff check src tests scripts
+          uv run --frozen --no-sync ruff format --check src tests scripts
+      - name: Type-check
+        run: uv run --frozen --no-sync mypy
+      - name: Check authored documentation and claim maps
+        run: |
+          uv run --frozen --no-sync python scripts/check_docs.py
+          uv run --frozen --no-sync python scripts/check_claim_map.py
+      - name: Generate canonical GNN study inputs
+        run: uv run --frozen --no-sync python scripts/run_gnn_inference.py study
+      - name: Generate canonical analysis inputs
+        run: uv run --frozen --no-sync python scripts/run_scientific_program.py all
+      - name: Run Python tests with coverage
+        env:
+          ACTIVE_ASSEMBLY_DOCX_PRE_RENDER: "1"
+        run: |
+          uv run --frozen --no-sync pytest tests \
+            -m "not post_render" \
+            --cov=src \
+            --cov-fail-under=90 \
+            -q
+      - name: Report optional native toolchains
+        if: always()
+        run: |
+          echo "Julia: $(julia --version 2>&1 || echo unavailable)"
+          for tool in lean lake elan; do
+            if command -v "$tool" >/dev/null 2>&1; then
+              echo "$tool: $(command -v "$tool")"
+            else
+              echo "::notice::Optional native tool '$tool' is not installed in the pull-request lane; the scheduled Full verification workflow runs the complete native and template gate."
+            fi
+          done
