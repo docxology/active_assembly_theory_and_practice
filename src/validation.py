@@ -309,18 +309,43 @@ def _trace_checks_payload(trace_path: Path) -> list[ValidationCheck]:
             ):
                 observation_semantics_ok = False
                 break
-    typed_semantics_ok = (
-        len(typed_observations) == len(instructions)
-        and bool(typed_observations)
-        and all(
-            isinstance(observation, dict)
-            and set(TYPED_OBSERVATION_FIELDS).issubset(observation)
-            and not any(
-                key in observation for key in ("phase_label", "phase_labels", "truth")
-            )
-            for observation in typed_observations
-        )
+    typed_alignment_detail = f"typed_observations={len(typed_observations)}"
+    typed_semantics_ok = len(typed_observations) == len(instructions) and bool(
+        typed_observations
     )
+    if typed_semantics_ok:
+        for position, observation in enumerate(typed_observations):
+            instruction = instructions[position]
+            if (
+                not isinstance(observation, dict)
+                or not set(TYPED_OBSERVATION_FIELDS).issubset(observation)
+                or any(
+                    key in observation
+                    for key in ("phase_label", "phase_labels", "truth")
+                )
+            ):
+                typed_alignment_detail = (
+                    f"typed_observations={len(typed_observations)} "
+                    f"invalid_row={position}"
+                )
+                typed_semantics_ok = False
+                break
+            mnemonic = observation.get("mnemonic")
+            if (
+                observation.get("index") != position
+                or observation.get("address") != instruction.get("address")
+                or (
+                    mnemonic is not None
+                    and str(mnemonic).lower()
+                    != str(instruction.get("mnemonic", "")).lower()
+                )
+            ):
+                typed_alignment_detail = (
+                    f"typed_observations={len(typed_observations)} "
+                    f"mismatch_at={position}"
+                )
+                typed_semantics_ok = False
+                break
     label_vocab_ok = payload.get("observation_labels") == list(
         OBSERVATION_LABELS
     ) and payload.get("hidden_state_labels") == list(HIDDEN_STATE_LABELS)
@@ -372,22 +397,36 @@ def _trace_checks_payload(trace_path: Path) -> list[ValidationCheck]:
         )
     )
     symbolic_facts = payload.get("symbolic_facts", [])
-    symbolic_facts_ok = (
-        len(symbolic_facts) == len(instructions)
-        and all(
-            isinstance(fact, dict)
-            and "index" in fact
-            and "address" in fact
-            and "supported" in fact
-            and "executed" in fact
-            for fact in symbolic_facts
-        )
-        and not any(
-            bool(fact.get("executed")) and not bool(fact.get("supported"))
-            for fact in symbolic_facts
-            if isinstance(fact, dict)
-        )
-    )
+    symbolic_detail = f"symbolic_facts={len(symbolic_facts)}"
+    symbolic_facts_ok = len(symbolic_facts) == len(instructions)
+    if symbolic_facts_ok:
+        for position, fact in enumerate(symbolic_facts):
+            if not isinstance(fact, dict) or not {
+                "index",
+                "address",
+                "supported",
+                "executed",
+            }.issubset(fact):
+                symbolic_detail = (
+                    f"symbolic_facts={len(symbolic_facts)} invalid_row={position}"
+                )
+                symbolic_facts_ok = False
+                break
+            if fact.get("index") != position or fact.get("address") != instructions[
+                position
+            ].get("address"):
+                symbolic_detail = (
+                    f"symbolic_facts={len(symbolic_facts)} mismatch_at={position}"
+                )
+                symbolic_facts_ok = False
+                break
+            if bool(fact.get("executed")) and not bool(fact.get("supported")):
+                symbolic_detail = (
+                    f"symbolic_facts={len(symbolic_facts)} "
+                    f"unsupported_executed={position}"
+                )
+                symbolic_facts_ok = False
+                break
     return [
         _check("trace_required_keys", len(missing) == 0, f"missing={missing}"),
         _check(
@@ -430,7 +469,7 @@ def _trace_checks_payload(trace_path: Path) -> list[ValidationCheck]:
         _check(
             "trace_typed_observation_alignment",
             typed_semantics_ok,
-            f"typed_observations={len(typed_observations)}",
+            typed_alignment_detail,
         ),
         _check(
             "trace_dynamic_register_contract",
@@ -440,7 +479,7 @@ def _trace_checks_payload(trace_path: Path) -> list[ValidationCheck]:
         _check(
             "trace_symbolic_facts_contract",
             symbolic_facts_ok,
-            f"symbolic_facts={len(symbolic_facts)}",
+            symbolic_detail,
         ),
     ]
 

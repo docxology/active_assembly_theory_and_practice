@@ -6,6 +6,23 @@ owns the edition workflow; [analysis validation](analysis_validation.md)
 owns the oracle. [Statistics](statistics.md) defines the limits of measured
 results. A passing local gate is not independent or external scientific evidence.
 
+## Automated lanes
+
+`.github/workflows/ci.yml` runs on pull requests and pushes to `main`. It
+installs the locked Python environment plus the canonical GNN and template
+checkouts, then runs Ruff, mypy, authored documentation and claim-map closure,
+the canonical GNN study and analysis inputs, and the pre-render pytest suite
+with the >=90% combined coverage gate. Its final diagnostic step reports the
+native toolchains and applies no silent pass: optional Lean checks are called
+out explicitly when unavailable.
+
+`.github/workflows/full-verification.yml` runs weekly and on manual dispatch.
+It stages the pinned Julia 1.12.7 and Lean toolchains and runs
+`scripts/run_full_verification.sh --analysis-only --julia`, including native
+Julia/RxInfer, formal receipts and template hydration. Document export and
+post-render PDF/DOCX certification stay in the local manual gate because they
+require a prepared LaTeX and VeraPDF environment.
+
 ## Canonical modes
 
 Configure `GNN_ROOT` first; see [executable GNN models](gnn_models.md).

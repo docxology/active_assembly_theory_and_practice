@@ -275,6 +275,16 @@ def test_label_design_rejects_nonpositive_occurrence(tmp_path: Path) -> None:
             "no source_id",
         ),
         (
+            lambda payload: payload["source_designs"][0].__setitem__("source_id", ".."),
+            "invalid source_id",
+        ),
+        (
+            lambda payload: payload["source_designs"][0].__setitem__(
+                "source_id", "a/b"
+            ),
+            "invalid source_id",
+        ),
+        (
             lambda payload: payload["source_designs"][0].__setitem__(
                 "source_path", "/tmp/escape.c"
             ),

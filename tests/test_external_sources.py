@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from copy import deepcopy
+from dataclasses import replace
 from hashlib import sha256
 import io
 import json
@@ -258,6 +259,42 @@ def test_source_spec_rejects_required_field_and_provenance_drift(
         _spec_from_row(row, 0)
 
 
+@pytest.mark.parametrize(
+    "source_id",
+    [".", "..", ".hidden", "a/b", "../escape", "a\\b", "", " "],
+)
+def test_source_spec_rejects_path_control_source_ids(source_id: str) -> None:
+    row = _valid_row()
+    row["source_id"] = source_id
+    with pytest.raises(ValueError, match="invalid source_id"):
+        _spec_from_row(row, 0)
+
+
+@pytest.mark.parametrize("source_id", [".", ".."])
+def test_acquisition_rejects_traversal_source_id_without_cache_mutation(
+    tmp_path: Path, source_id: str
+) -> None:
+    archive = _archive_bytes()
+    license_digest = sha256(b"BSD-3-Clause\n").hexdigest()
+    spec = replace(
+        _spec_for_archive(sha256(archive).hexdigest(), license_digest),
+        source_id=source_id,
+    )
+    destination = tmp_path / "cache"
+    destination.mkdir()
+    sibling = tmp_path / "keep.txt"
+    sibling.write_text("keep\n", encoding="utf-8")
+    archive_path = destination / f"{spec.source_id}-{spec.revision}.archive"
+    archive_path.write_bytes(archive)
+
+    result = acquire_external_source(spec, destination, allow_network=False)
+
+    assert result["status"] == "failed"
+    assert "escapes acquisition cache" in str(result["reason"])
+    assert sibling.read_text(encoding="utf-8") == "keep\n"
+    assert destination.is_dir()
+
+
 def test_safe_extract_rejects_tar_traversal_and_symbolic_links(tmp_path: Path) -> None:
     traversal = tmp_path / "traversal.tar"
     with tarfile.open(traversal, "w") as archive:
@@ -438,7 +475,10 @@ def test_acquisition_receipt_preserves_blocked_network_status(
     assert valid, detail
     assert payload["status"] == "blocked_external"
     assert payload["network_used"] is False
-    assert payload["acquisition"]["rows"] == []
+    assert [row["status"] for row in payload["acquisition"]["rows"]] == [
+        "blocked_external"
+    ]
+    assert payload["acquisition"]["rows"][0]["network_used"] is False
 
     path = write_external_acquisition_payload(
         tmp_path,
@@ -719,6 +759,82 @@ def test_acquisition_reuses_verified_cache_without_network(
     assert result["acquisition_mode"] == "cache"
     assert result["archive_sha256"] == sha256(archive).hexdigest()
     assert (tmp_path / spec.source_id / "LICENSE").read_text() == "BSD-3-Clause\n"
+
+
+def test_manifest_acquisition_reuses_verified_cache_without_network(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    archive = _archive_bytes()
+    row = _valid_row()
+    row["license_file_sha256"] = sha256(b"BSD-3-Clause\n").hexdigest()
+    row["source_archive_sha256"] = sha256(archive).hexdigest()
+    manifest_path = tmp_path / "manifest.yaml"
+    manifest_path.write_text(
+        "schema_version: '2.0.0'\n"
+        "manifest_id: test\n"
+        "network_policy: explicit_acquisition_only\n"
+        "static_only: true\n"
+        "sources:\n"
+        "  - "
+        + "\n    ".join(
+            f"{key}: {json.dumps(value)}"
+            for key, value in row.items()
+            if key != "build_command"
+        )
+        + "\n    build_command: [clang, -c, fixture.c]\n",
+        encoding="utf-8",
+    )
+    destination = tmp_path / "external_sources"
+    destination.mkdir()
+    archive_path = destination / f"{row['source_id']}-{row['revision']}.archive"
+    archive_path.write_bytes(archive)
+
+    def network_must_not_run(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("verified manifest cache should not use network")
+
+    monkeypatch.setattr(external_module, "urlopen", network_must_not_run)
+    result = acquire_external_manifest(manifest_path, destination, allow_network=False)
+
+    assert result["status"] == "validated"
+    assert result["network_used"] is False
+    assert [item["status"] for item in result["rows"]] == ["validated"]
+    assert result["rows"][0]["acquisition_mode"] == "cache"
+    assert result["rows"][0]["network_used"] is False
+
+
+def test_manifest_acquisition_blocks_absent_cache_without_network(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    row = _valid_row()
+    manifest_path = tmp_path / "manifest.yaml"
+    manifest_path.write_text(
+        "schema_version: '2.0.0'\n"
+        "manifest_id: test\n"
+        "network_policy: explicit_acquisition_only\n"
+        "static_only: true\n"
+        "sources:\n"
+        "  - "
+        + "\n    ".join(
+            f"{key}: {json.dumps(value)}"
+            for key, value in row.items()
+            if key != "build_command"
+        )
+        + "\n    build_command: [clang, -c, fixture.c]\n",
+        encoding="utf-8",
+    )
+
+    def network_must_not_run(*_args: object, **_kwargs: object) -> object:
+        raise AssertionError("absent manifest cache must not use network")
+
+    monkeypatch.setattr(external_module, "urlopen", network_must_not_run)
+    result = acquire_external_manifest(
+        manifest_path, tmp_path / "external_sources", allow_network=False
+    )
+
+    assert result["status"] == "blocked_external"
+    assert result["network_used"] is False
+    assert [item["status"] for item in result["rows"]] == ["blocked_external"]
+    assert result["rows"][0]["network_used"] is False
 
 
 def test_acquisition_rejects_bad_cache_without_overwriting_it(

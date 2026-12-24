@@ -296,7 +296,7 @@ class FactorizedObservationModel:
         """
 
         log_scores = self.log_scores(observations, mode=mode)
-        shifted = log_scores - log_scores.max(axis=1, keepdims=True)
+        shifted = log_scores - log_scores.max(axis=0, keepdims=True)
         matrix = np.exp(shifted)
         matrix /= matrix.sum(axis=0, keepdims=True)
         matrix = np.clip(matrix, 1e-12, None)

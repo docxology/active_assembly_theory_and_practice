@@ -36,6 +36,7 @@ from .external_sources import (
     EXTERNAL_MANIFEST_PATH,
     ExternalSourceSpec,
     _spec_from_row,
+    _validate_source_id,
     load_external_manifest,
     prepare_static_source_headers,
 )
@@ -119,6 +120,12 @@ def load_label_design(
         source_id = raw_design.get("source_id")
         if not isinstance(source_id, str) or not source_id.strip():
             raise ValueError(f"external label design row {index} has no source_id")
+        try:
+            source_id = _validate_source_id(source_id)
+        except ValueError as exc:
+            raise ValueError(
+                f"external label design row {index} has an invalid source_id"
+            ) from exc
         if source_id in seen:
             raise ValueError(f"external label design source_id duplicated: {source_id}")
         seen.add(source_id)

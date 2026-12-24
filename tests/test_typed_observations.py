@@ -112,6 +112,29 @@ def test_factorized_model_supports_unknown_and_missing_values() -> None:
     assert np.all(np.isfinite(emissions))
 
 
+def test_emission_matrix_normalizes_state_columns_without_row_rescaling() -> None:
+    corpus = build_corpus()
+    typed = build_typed_observation_corpus(corpus)
+    model = fit_factorized_observation_model(tuple(corpus[:-1]), typed)
+    observations = typed[corpus[-1].name]
+
+    log_scores = model.log_scores(observations, mode="factorized")
+    shifted = log_scores - log_scores.max(axis=0, keepdims=True)
+    expected = np.exp(shifted)
+    expected /= expected.sum(axis=0, keepdims=True)
+    expected = np.clip(expected, 1e-12, None)
+    expected /= expected.sum(axis=0, keepdims=True)
+
+    assert np.allclose(model.emission_matrix(observations), expected)
+
+    row_shifted = log_scores - log_scores.max(axis=1, keepdims=True)
+    incorrect = np.exp(row_shifted)
+    incorrect /= incorrect.sum(axis=0, keepdims=True)
+    incorrect = np.clip(incorrect, 1e-12, None)
+    incorrect /= incorrect.sum(axis=0, keepdims=True)
+    assert not np.allclose(expected, incorrect)
+
+
 def test_factorized_and_hierarchical_decoders_are_functional() -> None:
     corpus = build_corpus()
     typed = build_typed_observation_corpus(corpus)

@@ -152,10 +152,11 @@ def build_static_cfg(
     for index, event in enumerate(instructions):
         mnemonic = event.mnemonic.lower()
         is_branch = mnemonic.startswith("j")
-        is_terminator = is_branch or mnemonic in {"ret", "sysret"}
+        is_call = mnemonic == "call"
+        is_terminator = is_branch or is_call or mnemonic in {"ret", "sysret"}
         if not is_terminator:
             continue
-        target = _direct_target(event.op_str) if is_branch else None
+        target = _direct_target(event.op_str) if is_branch or is_call else None
         if target is not None and target in address_to_index:
             leaders.add(address_to_index[target])
         if index + 1 < len(instructions):
@@ -201,6 +202,20 @@ def build_static_cfg(
             edge_type = "jump" if mnemonic == "jmp" else "taken"
             edges.append(CfgEdge(block.block_id, target_id, edge_type))
             if mnemonic != "jmp" and next_block is not None:
+                edges.append(
+                    CfgEdge(block.block_id, next_block.block_id, "fallthrough")
+                )
+        elif mnemonic == "call":
+            target = _direct_target(last_instruction.op_str)
+            if target is not None and target in address_to_index:
+                target_block = block_by_instruction[address_to_index[target]]
+                target_id = target_block.block_id
+            elif target is not None:
+                target_id = f"external_0x{target:x}"
+            else:
+                target_id = "external_indirect"
+            edges.append(CfgEdge(block.block_id, target_id, "call"))
+            if next_block is not None:
                 edges.append(
                     CfgEdge(block.block_id, next_block.block_id, "fallthrough")
                 )

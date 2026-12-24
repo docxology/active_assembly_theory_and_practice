@@ -128,7 +128,9 @@ def _heading_role_map_layout(role_map: Any) -> str | None:
     if direct == roles:
         return "direct"
     # Recent LaTeX separates section containers from their heading children.
-    headings = tuple(_resolve_role(f"{section}-heading", role_map) for section in sections)
+    headings = tuple(
+        _resolve_role(f"{section}-heading", role_map) for section in sections
+    )
     if all(role == "/Sect" for role in direct) and headings == roles:
         return "separate"
     return None

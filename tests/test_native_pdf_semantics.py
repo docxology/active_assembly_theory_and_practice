@@ -135,7 +135,9 @@ def test_heading_role_map_rejects_a_missing_or_wrong_mapping(layout):
     )
     assert _heading_role_map_layout(role_map) == layout
 
-    heading = NameObject("/subsection-heading" if layout == "separate" else "/subsection")
+    heading = NameObject(
+        "/subsection-heading" if layout == "separate" else "/subsection"
+    )
     del role_map[heading]
     assert _heading_role_map_layout(role_map) is None
     role_map[heading] = NameObject("/H3")
