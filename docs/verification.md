@@ -17,7 +17,9 @@ native toolchains and applies no silent pass: optional Lean checks are called
 out explicitly when unavailable.
 
 `.github/workflows/full-verification.yml` runs weekly and on manual dispatch.
-It stages the pinned Julia 1.12.7 and Lean toolchains and runs
+Like the pull-request lane it installs `clang` for the static compiler-transfer
+matrix and instantiates the pinned Julia project before running the native
+gate. It stages the pinned Julia 1.12.7 and Lean toolchains and runs
 `scripts/run_full_verification.sh --analysis-only --julia`, including native
 Julia/RxInfer, formal receipts and template hydration. Document export and
 post-render PDF/DOCX certification stay in the local manual gate because they

@@ -5,6 +5,8 @@ from __future__ import annotations
 from copy import deepcopy
 import json
 import shutil
+import subprocess
+import sys
 from pathlib import Path
 from typing import Any, Callable, cast
 
@@ -16,6 +18,7 @@ import src.theorem_phase as theorem_module
 from src.compiler_transfer import (
     CLANG_FIXTURE_FAMILIES,
     CLANG_OPTIMIZATIONS,
+    COMPILER_SPECS,
     COMPILER_TRANSFER_SCHEMA_VERSION,
     _compile_one,
     _decode_bytes,
@@ -298,7 +301,30 @@ def test_compiler_transfer_matrix_is_availability_aware() -> None:
     rows = payload["rows"]
     for compiler in ("nasm", "rustc", "clang", "go", "zig"):
         probe = probes[compiler]
-        assert probe["available"] is (shutil.which(compiler) is not None)
+        executable = shutil.which(compiler)
+        if executable is None:
+            assert probe["available"] is False
+            assert probe["reason"] == "toolchain_not_installed"
+        else:
+            spec = COMPILER_SPECS[compiler]
+            completed = subprocess.run(
+                [executable, spec["version_flag"]],
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            first_line = (
+                completed.stdout.splitlines()[0].strip()
+                if completed.stdout.splitlines()
+                else ""
+            )
+            working = completed.returncode == 0 and bool(first_line)
+            assert probe["available"] is working
+            if working:
+                assert probe["reason"] is None
+                assert probe["version"] == first_line
+            else:
+                assert probe["reason"] == "toolchain_version_probe_failed"
         compiler_rows = [row for row in rows if row["compiler"] == compiler]
         assert compiler_rows
         for row in compiler_rows:
@@ -306,7 +332,7 @@ def test_compiler_transfer_matrix_is_availability_aware() -> None:
             assert row["status"] in {"validated_static_object", "unavailable"}
             if not probe["available"]:
                 assert row["status"] == "unavailable"
-                assert row["reason"] == "toolchain_not_installed"
+                assert row["reason"] == probe["reason"]
             elif row["status"] == "unavailable":
                 assert row["reason"] in {
                     "compiler_target_unavailable_or_compile_failed",
@@ -325,7 +351,10 @@ def test_compiler_transfer_records_elf_and_macho_object_formats() -> None:
         for row in payload["rows"]
         if row["status"] == "validated_static_object"
     }
-    assert validated_formats == {"macho", "elf"}
+    assert "elf" in validated_formats
+    assert validated_formats <= {"macho", "elf"}
+    if sys.platform == "darwin":
+        assert validated_formats == {"macho", "elf"}
     assert payload["capability_summary"]["object_formats_validated"] == sorted(
         validated_formats
     )
@@ -353,10 +382,16 @@ def test_compiler_transfer_labels_gcc_probe_as_clang_alias() -> None:
     assert len(gcc_probes) == 1
     gcc = gcc_probes[0]
     assert gcc["role"] == "probe_only"
-    assert gcc["gcc_clang_alias"] is True
-    assert "clang" in gcc["alias_label"].lower()
-    assert "clang" in str(gcc["version"]).lower()
-    assert payload["capability_summary"]["gcc_clang_alias"] is True
+    expected_alias = bool(gcc["available"] and "clang" in str(gcc["version"]).lower())
+    assert gcc["gcc_clang_alias"] is expected_alias
+    assert payload["capability_summary"]["gcc_clang_alias"] is expected_alias
+    if expected_alias:
+        assert "clang" in gcc["alias_label"].lower()
+        assert "clang" in str(gcc["version"]).lower()
+    else:
+        assert gcc["alias_label"] == "gcc"
+    if sys.platform == "darwin" and gcc["available"]:
+        assert expected_alias is True
     assert all(row["compiler"] != "gcc" for row in payload["rows"])
 
 

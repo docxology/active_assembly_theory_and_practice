@@ -440,7 +440,7 @@ def validate_gnn_study(
             if name == "random_uniform_policy":
                 reference = policy_reference(sensor, sensor.D)
                 log_e = -sensor.gamma * np.array(reference["negative_efe"])
-                expected_e = np.exp(log_e - log_e.max())
+                expected_e = np.exp(log_e - np.max(log_e))
                 expected_e /= expected_e.sum()
             else:
                 expected_e = np.full(3, 1e-6)

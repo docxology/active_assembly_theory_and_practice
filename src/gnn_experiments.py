@@ -264,7 +264,7 @@ def run_gnn_study(output_dir: Path, gnn_root: Path):
         sensor, [np.array([0.5, 0.5]), np.array([1.0, 0.0, 0.0])]
     )
     log_e = -sensor.gamma * np.array(initial_reference["negative_efe"])
-    random_e = np.exp(log_e - log_e.max())
+    random_e = np.exp(log_e - np.max(log_e))
     random_e /= random_e.sum()
     random_model = replace(sensor, E=random_e)
     random_run = run_pymdp(

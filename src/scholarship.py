@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Any
 
 from .artifact_contract import write_json_artifact
+from .gnn_upstream import GNN_UPSTREAM_REVISION
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_DIR = PROJECT_ROOT / "output"
@@ -157,7 +158,7 @@ SCHOLARSHIP_SOURCES: tuple[ScholarshipSource, ...] = (
         year=2026,
         venue="Software repository, version 4.1.0",
         doi="10.5281/zenodo.7803313",
-        url="https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/tree/46459949944e3217f8a6a804d4ff8c52829ef275",
+        url=f"https://github.com/ActiveInferenceInstitute/Generalized_Notation_Notation/tree/{GNN_UPSTREAM_REVISION}",
         source_type="software_documentation",
         evidence_tier="implemented_dependency",
         project_stage="implemented",
