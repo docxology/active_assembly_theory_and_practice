@@ -118,7 +118,7 @@ obtained or alter the protocol to clear the gate.
 When a second physical machine or separately controlled CI worker is not yet
 available, the public-only operator procedure can be exercised in the pinned
 Lima guest described in [`replay_vm.md`](replay_vm.md). The guest disk and all
-transfer/receipt logs live on `/Volumes/blue`; the checkout is archived from a
+transfer/receipt logs live on the configured VM volume (`AAPTA_VM_VOLUME`); the checkout is archived from a
 clean Git `HEAD` and is never mounted into the guest. Provision with explicit
 network permission, then replay without it:
 

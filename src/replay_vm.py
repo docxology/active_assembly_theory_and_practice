@@ -44,7 +44,9 @@ REPLAY_VM_CONFIG = "configs/replay_vm.yaml"
 VM_SCHEMA_VERSION = "1.0.0"
 VM_NAME = "aapta-replay"
 VM_ROOT_ENV = "AAPTA_VM_ROOT"
-DEFAULT_VM_ROOT = Path("/Volumes/blue/aapta-replay-qemu")
+VM_VOLUME_ENV = "AAPTA_VM_VOLUME"
+DEFAULT_VM_VOLUME = Path("/Volumes/blue")
+DEFAULT_VM_ROOT = DEFAULT_VM_VOLUME / "aapta-replay-qemu"
 LIMA_VERSION = "2.2.0"
 QEMU_BINARY = "qemu-system-aarch64"
 QEMU_VERSION = "11.1.1"
@@ -93,27 +95,38 @@ SOURCE_ARCHIVE_EXCLUDED_PATHS = (
 )
 
 
-def vm_root() -> Path:
-    """Return the required blue-backed VM root.
+def vm_volume_root() -> Path:
+    """Return the configured host volume root for replay VM storage."""
 
-    AAPTA_VM_ROOT is provided for explicit test/CI overrides, but every
-    operational path must still be below /Volumes/blue. This prevents a
-    large VM disk or receipt transfer from being silently created on the
-    system volume.
+    configured = os.environ.get(VM_VOLUME_ENV)
+    candidate = Path(configured) if configured else DEFAULT_VM_VOLUME
+    if not candidate.is_absolute():
+        raise ValueError(f"{VM_VOLUME_ENV} must be an absolute path")
+    return candidate.resolve()
+
+
+def vm_root() -> Path:
+    """Return the replay VM root inside the configured host volume root.
+
+    AAPTA_VM_VOLUME selects the dedicated host volume (defaulting to the
+    mounted blue volume on the operator workstation), and AAPTA_VM_ROOT may
+    override the child root. Every operational path must stay below the
+    configured volume root so a large VM disk or receipt transfer is not
+    silently created on the system volume.
     """
 
+    volume_root = vm_volume_root()
     configured = os.environ.get(VM_ROOT_ENV)
-    candidate = Path(configured) if configured else DEFAULT_VM_ROOT
+    candidate = Path(configured) if configured else volume_root / "aapta-replay-qemu"
     if not candidate.is_absolute():
         raise ValueError(f"{VM_ROOT_ENV} must be an absolute path")
     resolved = candidate.resolve()
-    blue_root = Path("/Volumes/blue").resolve()
     try:
-        resolved.relative_to(blue_root)
+        resolved.relative_to(volume_root)
     except ValueError as exc:
-        raise ValueError(f"VM root must be below {blue_root}") from exc
-    if resolved == blue_root:
-        raise ValueError("VM root may not be the blue volume root itself")
+        raise ValueError(f"VM root must be below {volume_root}") from exc
+    if resolved == volume_root:
+        raise ValueError("VM root may not be the volume root itself")
     return resolved
 
 
@@ -310,7 +323,7 @@ def vm_status(paths: dict[str, Path]) -> dict[str, Any] | None:
 
 
 def _blue_usage() -> dict[str, int]:
-    usage = shutil.disk_usage("/Volumes/blue")
+    usage = shutil.disk_usage(vm_volume_root())
     return {
         "total_bytes": int(usage.total),
         "used_bytes": int(usage.used),
@@ -1076,7 +1089,9 @@ __all__ = [
     "UV_ARCHIVE_URL",
     "UV_VERSION",
     "VM_NAME",
+    "VM_ROOT_ENV",
     "VM_SCHEMA_VERSION",
+    "VM_VOLUME_ENV",
     "attest_and_ingest_vm_replay",
     "create_replay_vm",
     "load_replay_vm_config",
@@ -1087,5 +1102,6 @@ __all__ = [
     "vm_paths",
     "vm_root",
     "vm_status",
+    "vm_volume_root",
     "write_vm_manifest",
 ]

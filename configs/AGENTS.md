@@ -80,7 +80,7 @@ Pinned Lima template for the same-host, separately controlled replay guest:
 `os: "Linux"`, a pinned Ubuntu 24.04 ARM64 cloud image with its SHA-256
 `digest`, and fixed CPU/memory/disk sizing. Consumed by
 [`../src/replay_vm.py`](../src/replay_vm.py), which refuses any VM root outside
-`/Volumes/blue`.
+the configured `AAPTA_VM_VOLUME` root.
 
 ```bash
 # from the project root

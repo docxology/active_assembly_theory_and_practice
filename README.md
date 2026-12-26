@@ -162,7 +162,8 @@ uv run python scripts/run_scientific_program.py run-model \
   --model calibrated_interpretable
 
 # Optional same-host, separately controlled replay in the pinned Lima VM.
-# All VM state and receipts are stored on /Volumes/blue.
+# All VM state and receipts are stored below $AAPTA_VM_VOLUME
+# (the operator workstation sets it to its mounted blue volume).
 limactl validate configs/replay_vm.yaml
 uv run python scripts/run_scientific_program.py vm-probe
 uv run python scripts/run_scientific_program.py vm-create --allow-network
