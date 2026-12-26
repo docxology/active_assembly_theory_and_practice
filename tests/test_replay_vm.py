@@ -86,6 +86,37 @@ def test_vm_root_accepts_a_blue_backed_child(monkeypatch: pytest.MonkeyPatch) ->
     assert replay_vm.vm_root() == Path(candidate).resolve()
 
 
+def test_vm_root_uses_configured_volume_root(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    volume = tmp_path / "vm-volume"
+    volume.mkdir()
+    candidate = volume / "aapta-test" / "replay-vm"
+    monkeypatch.setenv(replay_vm.VM_VOLUME_ENV, str(volume))
+    monkeypatch.setenv(replay_vm.VM_ROOT_ENV, str(candidate))
+    assert replay_vm.vm_volume_root() == volume.resolve()
+    assert replay_vm.vm_root() == candidate.resolve()
+
+
+def test_vm_root_rejects_path_outside_configured_volume_root(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    volume = tmp_path / "vm-volume"
+    volume.mkdir()
+    monkeypatch.setenv(replay_vm.VM_VOLUME_ENV, str(volume))
+    monkeypatch.setenv(replay_vm.VM_ROOT_ENV, str(tmp_path / "other" / "replay-vm"))
+    with pytest.raises(ValueError, match="below"):
+        replay_vm.vm_root()
+
+
+def test_vm_root_rejects_relative_volume_root(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv(replay_vm.VM_VOLUME_ENV, "relative/volume")
+    with pytest.raises(ValueError, match="absolute path"):
+        replay_vm.vm_root()
+
+
 @pytest.mark.parametrize(
     ("content", "message"),
     [

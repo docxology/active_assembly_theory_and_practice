@@ -23,8 +23,11 @@ The checked-in [`configs/replay_vm.yaml`](../configs/replay_vm.yaml) pins:
   containerd services.
 
 All Lima state, image cache, source-transfer archives, logs, and receipts are
-stored below `/Volumes/blue/aapta-replay-qemu`.
-The command refuses to use a path outside `/Volumes/blue` or the volume root.
+stored below the replay VM root. Set `AAPTA_VM_VOLUME` to the dedicated host
+volume mount (the operator workstation uses its mounted blue volume) and
+optionally `AAPTA_VM_ROOT` to an absolute child path; the default child is
+`aapta-replay-qemu`. The command refuses any path outside the configured
+volume root or equal to that root itself.
 The volume should have enough free space for the guest disk and image cache;
 the manifest records the observed capacity before provisioning.
 

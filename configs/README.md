@@ -29,7 +29,7 @@ limactl validate configs/replay_vm.yaml
   network-enabled command and always requires `--allow-network`.
 - `external_label_contracts.yaml` carries `design_sha256` and `manifest_sha256`
   so a contract cannot drift from the design or manifest it was built from.
-- `replay_vm.yaml` state lives under `/Volumes/blue`; see
+- `replay_vm.yaml` state lives under the configured `AAPTA_VM_VOLUME` root; see
   [`../docs/replay_vm.md`](../docs/replay_vm.md).
 
 ## More Information

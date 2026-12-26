@@ -78,7 +78,7 @@ than duplicating a module count.
 | `intervention_analysis.py` | Exact finite intervention-power enumeration. |
 | `compiler_transfer.py` | Compiler/source/architecture transfer receipts, static-only decoding. |
 | `replication.py` | Frozen local CLI/manifest replication bundle. |
-| `replay_vm.py` | Lima VM orchestration for the label-blind replay surface; refuses any VM root outside `/Volumes/blue`. |
+| `replay_vm.py` | Lima VM orchestration for the label-blind replay surface; refuses any VM root outside the configured `AAPTA_VM_VOLUME` root. |
 | `scientific_program.py` | Machine-readable long-horizon program and promotion gates. |
 | `scientific_protocol.py` | Versioned protocol shared by the open-roadmap producers. |
 

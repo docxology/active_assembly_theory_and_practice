@@ -67,3 +67,15 @@ def test_missing_folder_index_is_always_rejected(tmp_path):
     errors = validate_documentation(root)
     assert any("README.md: missing documentation" in row for row in errors)
     assert any("unindexed topic topic.md" in row for row in errors)
+
+
+def test_machine_local_absolute_paths_are_rejected(tmp_path):
+    root = _project(tmp_path)
+    (root / "docs/topic.md").write_text(
+        "# Topic\n\nStore state in `/Volumes/blue/aapta-replay-qemu`.\n"
+        "Personal path `/home/alice/.bun/bin/bun` and `/Users/alice/data`.\n"
+    )
+    errors = validate_documentation(root)
+    assert any("machine-local path /Volumes/blue" in row for row in errors)
+    assert any("machine-local path /home/alice" in row for row in errors)
+    assert any("machine-local path /Users/alice" in row for row in errors)

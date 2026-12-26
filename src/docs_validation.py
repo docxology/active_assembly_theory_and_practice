@@ -14,6 +14,7 @@ _LINK = re.compile(r"!?\[[^\]\n]*\]\(<?([^\s)>]+)>?(?:\s+\"[^\"]*\")?\)")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})(.*)$")
 _HEADING = re.compile(r"^ {0,3}(#{1,6})\s+(.+?)(?:\s+#+)?\s*$")
 _CITATION = re.compile(r"(?<![\w])@([A-Za-z][\w:-]+)")
+_MACHINE_LOCAL_PATH = re.compile(r"(?<![\w.-])/(?:Users|home|Volumes)/[A-Za-z0-9._-]+")
 
 
 def _prose(path: Path) -> tuple[list[tuple[int, str]], list[str]]:
@@ -109,4 +110,19 @@ def validate_documentation(project_root: Path) -> list[str]:
             and path.resolve() not in indexed
         ):
             errors.append(f"docs/README.md: unindexed topic {path.name}")
+    portable_paths = [
+        root / "README.md",
+        root / "src/AGENTS.md",
+        *sorted((root / "docs").rglob("*.md")),
+        *sorted((root / "configs").glob("*.md")),
+    ]
+    for path in portable_paths:
+        if not path.is_file():
+            continue
+        for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+            for match in _MACHINE_LOCAL_PATH.finditer(line):
+                errors.append(
+                    f"{path.relative_to(root)}:{number}: "
+                    f"machine-local path {match.group(0)}"
+                )
     return errors
