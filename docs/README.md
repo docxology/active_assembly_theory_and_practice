@@ -12,6 +12,8 @@ before interpreting a score, interval, p-value or leakage control.
 
 | Topic | Maintained responsibility |
 | --- | --- |
+| [Documentation index](documentation-index.md) | Complete documentation map, including guides, API reference, manuscript and release notes. |
+| [Repository standard](repository-standard.md) | Normative docxology public-repository standard followed by this repository. |
 | [Getting started](getting_started.md) | Checkout, locked environments, native tools, template registration, first run and troubleshooting. |
 | [Architecture](architecture.md) | Module responsibilities and observation-to-inference data flow. |
 | [Numerical and reader interfaces](api/README.md) | Categorical filtering, smoothing and path results, and local publication artifact readers. |
