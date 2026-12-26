@@ -10,6 +10,8 @@ from .schema import (
     trace_bundle_to_json,
 )
 
+__version__ = "0.1.0"
+
 __all__ = [
     "BasicBlock",
     "CfgEdge",
