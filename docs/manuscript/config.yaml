@@ -52,3 +52,11 @@ project_config:
   sample_name: "x86_accumulator"
   architecture: "x86_64"
   analysis_scope: "transparent toy byte fixture"
+
+publication:
+  repository_url: "https://github.com/docxology/active_assembly_theory_and_practice"
+  doi: "10.5281/zenodo.23484108"
+  release_status: "published"
+
+files:
+  - standard_compliance_summary.md
