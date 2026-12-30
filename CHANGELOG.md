@@ -6,6 +6,11 @@ All notable changes to `active_assembly_theory_and_practice` are documented here
 
 ## [Unreleased]
 
+### Fixed
+
+- Bind the published manuscript replay to its hydrated sections and verified
+  figure bytes, retaining the authored source hashes alongside the reader.
+
 ## [0.1.0] - 2026-12-26
 
 ### Added
