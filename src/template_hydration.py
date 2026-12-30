@@ -8,10 +8,14 @@ are domain logic and live here so they stay importable and testable.
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
 import sys
+
+import yaml
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 TOKEN_RE = re.compile(r"\{\{([A-Z][A-Z0-9_]*)\}\}")
@@ -123,6 +127,62 @@ def validate_hydrated_tree(
             f"missing={missing} extra={extra} unresolved={sorted(unresolved)} "
             f"mismatched={mismatched}"
         )
+
+
+def declare_review_manuscript(
+    root: Path, variables: dict[str, str], manifest: dict[str, str]
+) -> None:
+    """Bind the verified v0.1.0 replay to its actual Template inputs."""
+    source = root / "docs/manuscript"
+    out = root / "output/manuscript"
+    validate_hydrated_tree(out, variables, project_root=root)
+    names = sorted(path.name for path in source.glob("[0-9][0-9]_*.md"))
+    if len(names) != 8 or names[-1] != "99_references.md":
+        raise ValueError("Unexpected review section roster")
+    names.insert(-1, "standard_compliance_summary.md")
+    if {p.name for p in out.glob("*.md")} != {*names, "preamble.md"}:
+        raise ValueError("Unexpected hydrated review files")
+
+    # Template records compiler-owned inputs without authored-source fields.
+    # Keep the complete source correspondence beside the generated reader.
+    pairs = {}
+    figures = {}
+    for name in names:
+        text = (source / name).read_text(encoding="utf-8")
+        digest = hashlib.sha256((source / name).read_bytes()).hexdigest()
+        if (
+            name != "standard_compliance_summary.md"
+            and digest != manifest[f"manuscript/{name}"]
+        ):
+            raise ValueError(f"Changed published section: {name}")
+        pairs[name] = {
+            "source": digest,
+            "hydrated": hashlib.sha256((out / name).read_bytes()).hexdigest(),
+        }
+        for key in re.findall(r"\{\{(FIGURE_[A-Z0-9_]+_PATH)\}\}", text):
+            image = (out / variables[key]).resolve()
+            image.relative_to((root / "output/figures").resolve())
+            rel = image.relative_to(root.resolve()).as_posix()
+            value = hashlib.sha256(image.read_bytes()).hexdigest()
+            if value != manifest[rel]:
+                raise ValueError(f"Changed published figure: {rel}")
+            figures[rel] = value
+    if len(figures) != 69:
+        raise ValueError("Incomplete v0.1.0 review figures")
+
+    config = yaml.safe_load((source / "config.yaml").read_text(encoding="utf-8"))
+    config["render"]["use_file_list"] = True
+    config["files"] = names
+    report = root / "output/reports/replay_sources.json"
+    report.parent.mkdir(parents=True, exist_ok=True)
+    report.write_text(
+        json.dumps({"sections": pairs, "figures": figures}, indent=2) + "\n",
+        encoding="utf-8",
+    )
+    (out / "config.yaml").write_text(
+        "# Generated manuscript ordering\n" + yaml.safe_dump(config, sort_keys=False),
+        encoding="utf-8",
+    )
 
 
 def run_hydration_gate() -> int:

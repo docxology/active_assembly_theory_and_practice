@@ -114,9 +114,12 @@ hydrated sections. Its default regeneration mode belongs before export.
 
 ## Pinned Template verification
 
-The canonical source is [docs/manuscript](manuscript/README.md). The shared
-[Template checkout at 87704feae0a4490ef7dad9c931d268e8c30273c2](https://github.com/docxology/template/tree/87704feae0a4490ef7dad9c931d268e8c30273c2)
-can resolve the same source and hydrated sections. Provision the renderer
+The canonical source is [docs/manuscript](manuscript/README.md). For a new
+review replay, use [Template at 5b3b6a1a2776081ba4a51c85a334b9bd4b985b96](https://github.com/docxology/template/tree/5b3b6a1a2776081ba4a51c85a334b9bd4b985b96).
+The [earlier renderer at 87704fea](https://github.com/docxology/template/tree/87704feae0a4490ef7dad9c931d268e8c30273c2)
+can accept an incomplete generated section list. Keep it for historical
+comparison. The analysis toolchain in the getting-started guide is separate.
+Provision the review renderer
 with `uv sync --locked` and the native tools in [getting started](getting_started.md).
 Name the disposable checkout directory `active_assembly_theory_and_practice`
 and register it at `projects/working/active_assembly_theory_and_practice`.
@@ -136,6 +139,14 @@ uv run --no-sync python \
   projects/working/active_assembly_theory_and_practice/scripts/prepare_manuscript_replay.py \
   /path/to/active_assembly_theory_and_practice-0.1.0-review.zip
 ```
+
+The replay verifies all 69 figure digests and checks the hydrated tree against
+the source and published variable values. It declares the eight numbered
+sections and local compliance summary in the generated config, keeping
+references last. Template validates those nine rendered inputs. The separate
+`output/reports/replay_sources.json` binds source and hydrated hashes because
+Template omits authored paths for compiler-owned inputs. This declaration is
+specific to the review replay. Keep the tracked source config unchanged.
 
 After the staging script succeeds, check that the eight numbered sections
 in `output/manuscript/` have no unresolved tokens and that their figure

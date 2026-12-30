@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import sys
 from pathlib import Path, PurePosixPath
 from zipfile import ZipFile
 
@@ -16,6 +17,10 @@ from infrastructure.rendering.manuscript_injection import (
 
 REVIEW_SHA256 = "7783a3796c79abfbbcbe705a81313601a54dfe8828bb12efcc592f25d2f7c891"
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+    sys.path.insert(0, str(PROJECT_ROOT))
+
+from src.template_hydration import declare_review_manuscript
 
 
 def verified_bytes(archive: ZipFile, files: dict[str, str], name: str) -> bytes:
@@ -89,6 +94,7 @@ def prepare(archive_path: Path) -> None:
             json.dumps(registry, indent=2) + "\n", encoding="utf-8"
         )
     write_resolved_manuscript_tree(PROJECT_ROOT, variables)
+    declare_review_manuscript(PROJECT_ROOT, variables, files)
 
 
 def main() -> None:
